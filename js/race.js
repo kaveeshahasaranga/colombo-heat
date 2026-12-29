@@ -26,6 +26,11 @@ const RACES = [
     route: corners([7, 1], [7, 6], [4, 6], [4, 7], [0, 7], [0, 3], [2, 3], [2, 0], [6, 0]),
     top: 51, corner: 22, police: 8,
   },
+  {
+    id: "islands", name: "Island Grand Tour", note: "Islands 4k, bridges 4k. Digama race eka.", prizes: [25000, 12000, 6000],
+    route: corners([4, 1], [11, 1], [11, 11], [2, 11], [2, 5], [5, 5]),
+    top: 53, corner: 22, police: 20,
+  },
 ];
 const RIVALS = [
   { name: "Nimal", shape: "hatch", colour: "#1e6fe0", skill: 1.0 },
@@ -36,9 +41,11 @@ const START_ALONG = 45;                         // Palaweni handiye idan start e
 const MARKER_RADIUS = 7;
 const CHECKPOINT_RADIUS = 17;
 
-let racers = [];
+let racers = [];                                // Dan duwana rivals: RIVALS 3 dena, nathnam boss
+let rivalCars = [];
+let bossCar = null;
 const race = { state: null, def: null, count: 0, time: 0, next: 1, cum: [], grace: 0, finished: 0, place: 4 };
-const raceMarks = { starts: [], gates: [], arrow: null };
+const raceMarks = { starts: [], boss: null, gates: [], arrow: null };
 
 const wayBetween = (a, b) => ({ x: Math.sign(b.i - a.i), z: Math.sign(b.j - a.j) });
 const formatTime = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
@@ -69,17 +76,23 @@ function lightColumn(scene, radius, height, colour) {
 }
 
 function buildRaces(scene) {
-  racers = RIVALS.map((rival) => {
+  const makeRacer = (rival) => {
     const car = makeCar(scene, rival.colour, false, rival.shape);
     car.model.group.visible = false;
     return Object.assign(car, { ...rival, active: false, input: { gas: 0, brake: 0, steer: 0, drift: false, nitro: false } });
-  });
+  };
+  rivalCars = RIVALS.map(makeRacer);
+  bossCar = makeRacer({ name: "", shape: "gt", colour: "#ffffff", skill: 1 });
+  racers = rivalCars;
   raceMarks.starts = RACES.map((def) => {
     const spot = startPoint(def, START_ALONG, 0);
     const mark = lightColumn(scene, MARKER_RADIUS, 16, new THREE.Color(0.1, 1.2, 0.6));
     mark.group.position.set(spot.x, 0, spot.z);
     return { ...mark, def, x: spot.x, z: spot.z };
   });
+  // Boss ta challenge karanna puluwan unama witharak pena rathu eliya
+  raceMarks.boss = { ...lightColumn(scene, MARKER_RADIUS, 26, new THREE.Color(1.6, 0.12, 0.1)), def: null, x: 0, z: 0 };
+  raceMarks.starts.push(raceMarks.boss);
   raceMarks.gates = [
     lightColumn(scene, 10, 18, new THREE.Color(1.5, 0.62, 0.05)),
     lightColumn(scene, 10, 10, new THREE.Color(0.5, 0.2, 0.02)),
@@ -107,6 +120,21 @@ function startPoint(def, along, across) {
   };
 }
 
+function placeBossMark() {
+  const mark = raceMarks.boss;
+  mark.def = readyBoss();
+  if (!mark.def) return;
+  Object.assign(mark, startPoint(mark.def, START_ALONG, 0));
+  mark.group.position.set(mark.x, 0, mark.z);
+}
+
+// Boss ge car eka, eyage hakiyawan ekka
+function dressBoss(def) {
+  const car = GARAGE_CARS.find((one) => one.id === def.id);
+  dressCar(bossCar, car.paint, car.shape, car.look);
+  Object.assign(bossCar, { name: def.name, colour: def.car.glow }, carStats(car, newCarState(car)));
+}
+
 // ---------- Patan ganna, nawaththanna ----------
 function setUpRace(def, target) {
   let total = 0;
@@ -114,18 +142,22 @@ function setUpRace(def, target) {
     if (k) total += (Math.abs(at.i - def.route[k - 1].i) + Math.abs(at.j - def.route[k - 1].j)) * SPACING;
     return total;
   });
-  Object.assign(race, { state: "count", def, count: 3.6, time: 0, next: 1, cum, grace: 0, finished: 0, place: 4 });
+  Object.assign(race, { state: "count", def, count: 3.6, time: 0, next: 1, cum, grace: 0, finished: 0 });
+  stopRacers();
+  racers = def.rank ? [bossCar] : rivalCars;
+  if (def.rank) dressBoss(def);
+  race.place = racers.length + 1;
   const grid = [[44, 3], [44, -3], [36, 3], [36, -3]];
   racers.forEach((car, k) => {
     const spot = startPoint(def, ...grid[k]);
     placeCar(car, spot.x, spot.z, spot.heading);
     Object.assign(car, {
       active: true, path: [...def.route], next: 1, done: 0, lane: grid[k][1], look: 0, slowTo: Infinity,
-      stuck: 0, reverse: 0, lost: 0, topSpeed: def.top * car.skill, nitroTop: def.top * car.skill + 9, accel: CAR_ACCEL + 1,
+      stuck: 0, reverse: 0, lost: 0, topSpeed: def.top * car.skill, nitroTop: def.top * car.skill + 9, accel: def.rank ? car.accel : CAR_ACCEL + 1,
     });
     car.model.group.visible = true;
   });
-  const own = startPoint(def, ...grid[3]);
+  const own = startPoint(def, ...grid[racers.length]);
   placeCar(target, own.x, own.z, own.heading);
 }
 
@@ -138,6 +170,10 @@ function clearStartLine(def) {
 
 function stopRace() {
   race.state = null;
+  stopRacers();
+}
+
+function stopRacers() {
   for (const car of racers) { car.active = false; car.model.group.visible = false; }
 }
 
@@ -149,7 +185,7 @@ function progressOf(car, next) {
 }
 
 function markerNear(target) {
-  return race.state ? null : raceMarks.starts.find((mark) => Math.hypot(mark.x - target.x, mark.z - target.z) < MARKER_RADIUS) || null;
+  return race.state ? null : raceMarks.starts.find((mark) => mark.def && Math.hypot(mark.x - target.x, mark.z - target.z) < MARKER_RADIUS) || null;
 }
 
 // ---------- Rival kenekge mole ----------
@@ -245,7 +281,9 @@ function thinkRacer(car, others, gap, dt) {
   if (Math.abs(turn) > 1.15) wanted = Math.min(wanted, 14);
   if (car.speed < wanted) input.gas = 1;
   else if (car.speed > wanted + 2) input.brake = 0.8;
-  input.nitro = gap > 45 && rest > 90 && wanted >= car.topSpeed && Math.abs(turn) < 0.1;
+  input.nitro = race.def.rank
+    ? gap > race.def.nitroGap && rest > 80 && car.slowTo > car.topSpeed && input.gas > 0 && Math.abs(input.steer) < 0.25
+    : gap > 45 && rest > 90 && wanted >= car.topSpeed && Math.abs(turn) < 0.1;
 
   car.stuck = Math.abs(car.speed) < 1.5 ? car.stuck + dt : 0;
   car.lost = Math.abs(car.speed) < 4 ? car.lost + dt : Math.max(0, car.lost - dt * 2);
@@ -292,9 +330,10 @@ function updateRace(target, dt) {
     return "finish";
   }
   if (race.finished === racers.length) {
+    if (race.def.rank) { race.place = 2; return "finish"; }          // Boss mulin giya, paradai
     if (race.grace === 0) { race.grace = 20; return "hurry"; }
     race.grace -= dt;
-    if (race.grace <= 0) { race.place = 4; return "finish"; }
+    if (race.grace <= 0) { race.place = racers.length + 1; return "finish"; }
   }
   return null;
 }
@@ -311,7 +350,7 @@ function showRace(target, time, dt) {
   const running = race.state !== null;
   const pulse = 0.3 + Math.sin(time * 4) * 0.08;
   for (const mark of raceMarks.starts) {
-    mark.group.visible = !running;
+    mark.group.visible = !running && Boolean(mark.def);
     // Athule innakota para penna eliya adu karanawa
     const away = Math.hypot(mark.x - target.x, mark.z - target.z);
     mark.wall.material.opacity = pulse * clamp((away - 6) / 22, 0.06, 1);
@@ -352,7 +391,7 @@ function drawRaceMap(g, size, point, dot) {
     g.fill();
   };
   if (!race.state) {
-    for (const mark of raceMarks.starts) pinned(mark.x, mark.z, 11, "#35e29a");
+    for (const mark of raceMarks.starts) if (mark.def) pinned(mark.x, mark.z, mark.def.rank ? 15 : 11, mark.def.rank ? "#ff4a3d" : "#35e29a");
     return;
   }
   g.strokeStyle = "#ffb52e";
@@ -362,18 +401,27 @@ function drawRaceMap(g, size, point, dot) {
   g.stroke();
   const goal = race.def.route[race.next];
   if (goal) pinned(roadAt(goal.i), roadAt(goal.j), 13, "#ffb52e");
-  for (const car of racers) if (car.active) dot(car.x, car.z, 9, car.colour);
+  for (const car of racers) {
+    if (!car.active) continue;
+    if (race.def.rank) dot(car.x, car.z, 14, "#ffffff");       // Boss wate sudu rawumak
+    dot(car.x, car.z, 9, car.colour);
+  }
 }
 
-function updateRaceHud() {
+function updateRaceHud(target) {
   const running = race.state !== null;
   ui.raceBox.hidden = !running;
   ui.count.hidden = race.state !== "count";
   if (!running) return;
   ui.count.textContent = race.count > 3 ? "" : Math.ceil(race.count);
-  ui.racePlace.textContent = `${race.place}/4`;
+  ui.racePlace.textContent = `${race.place}/${racers.length + 1}`;
   ui.raceInfo.textContent = race.grace > 0
     ? `Thathpara ${Math.ceil(race.grace)}k thiyenawa!`
     : `Checkpoint ${race.next}/${race.def.route.length - 1}`;
   ui.raceTime.textContent = formatTime(race.time);
+  ui.raceGap.hidden = !race.def.rank;
+  if (race.def.rank) {
+    const gap = Math.round(progressOf(bossCar, bossCar.next) - progressOf(target, race.next));
+    ui.raceGap.textContent = `${bossCar.name}: ${Math.abs(gap)} m ${gap > 0 ? "issarahin" : "passen"}`;
+  }
 }

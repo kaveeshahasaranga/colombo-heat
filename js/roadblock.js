@@ -110,12 +110,14 @@ function placeRoadBlock(target, heat) {
   const direction = Math.sign(velocity);
   const beside = alongZ ? target.x : target.z;
   const position = alongZ ? target.z : target.x;
-  const line = clamp(Math.round((beside + CITY_HALF) / SPACING), 0, BLOCKS);
+  const line = Math.round((beside + CITY_HALF) / SPACING);
   if (Math.abs(beside - roadAt(line)) > ROAD_WIDTH / 2 || Math.abs(velocity) < 14) return false;
 
   // Block eka danne handi dekak mada
   let spot = null;
-  for (let k = 0; k < BLOCKS; k++) {
+  const here = cellOf(position);
+  for (let k = here - 3; k <= here + 3; k++) {
+    if (!neighbourAt(alongZ ? { i: line, j: k } : { i: k, j: line }, alongZ ? 0 : 1)) continue;   // Ethana parak na
     const middle = roadAt(k) + SPACING / 2;
     const ahead = (middle - position) * direction;
     if (ahead > 135 && ahead < 235 && (!spot || ahead < spot.ahead)) spot = { middle, ahead };
@@ -142,7 +144,7 @@ function placeRoadBlock(target, heat) {
   });
 
   // Barriers: sidewalk deka + (heat 3 nam) hiss slot eka
-  const barrierSpots = [[0, 13.1], [0, -13.1]];
+  const barrierSpots = bridgeAt(x, z) ? [] : [[0, 13.1], [0, -13.1]];   // Bridges wala sidewalk na
   for (const across of slots.slice(carCount)) barrierSpots.push([0, across - 1.25], [0, across + 1.25]);
   // Cones: gap ekata yana para pennanawa
   const coneSpots = [];

@@ -40,7 +40,7 @@ const CASH_BUSTED = 0.1;       // Ahu unama hambena kotasa
 const GRAPHICS = "high";
 
 // City eka
-const BLOCKS = 7;              // Peththakata block gana
+const BLOCKS = 7;              // Main city eke peththakata block gana (anith islands: islands.js)
 const SPACING = 90;            // Para dekak athara dura
 const ROAD_WIDTH = 22;
 const SIDEWALK = 4;

@@ -272,23 +272,23 @@ h2 {
   color: #c8ced8;
 }
 
-#carStats {
+.stats {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: auto 1fr;
   gap: 6px 12px;
   font-size: 17px;
 }
 
-#carStats dd {
+.stats dd {
   display: grid;
-  grid-template-columns: 1fr 78px;
+  grid-template-columns: 1fr var(--value, 78px);
   align-items: center;
   gap: 12px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#carStats .bar {
+.stats .bar {
   margin: 0;
   background: rgba(255, 255, 255, 0.16);
 }
@@ -375,6 +375,53 @@ h2 {
   color: #c8ced8;
 }
 
+/* ---------- Blacklist ---------- */
+#bossRow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+#bossRow button {
+  height: 74px;
+  border-bottom: 5px solid var(--glow);
+  font-size: 44px;
+  font-weight: 800;
+  font-style: italic;
+}
+
+#bossRow button.done {
+  color: #9aa3b0;
+  text-decoration: line-through;
+  text-decoration-thickness: 5px;
+  text-decoration-color: var(--red);
+}
+
+#bossRow button[aria-pressed="true"] {
+  background: var(--glow);
+  color: var(--ink);
+}
+
+#bossName {
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+#bossQuote {
+  margin: 4px 0 10px;
+  font-size: 20px;
+  font-style: italic;
+}
+
+#bossNeeds {
+  --value: 118px;
+}
+
+#bossPrize {
+  font-size: 18px;
+  color: var(--amber);
+}
+
 /* ---------- Race HUD ---------- */
 #raceBox {
   position: absolute;
@@ -423,6 +470,15 @@ h2 {
 button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
+}
+
+#worldMap {
+  position: absolute;
+  top: 50%;
+  right: 5vw;
+  width: min(46vw, 640px);
+  transform: translateY(-50%);
+  border: 2px solid rgba(255, 255, 255, 0.35);
 }
 
 #help {
@@ -541,6 +597,17 @@ body.touch #bounty {
 
   h2 {
     font-size: 38px;
+  }
+
+  #bossRow button {
+    height: 56px;
+    font-size: 32px;
+  }
+
+  #worldMap {
+    position: static;
+    width: 100%;
+    transform: none;
   }
 
   #paints {

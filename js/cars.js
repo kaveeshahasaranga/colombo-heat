@@ -28,6 +28,18 @@ function makeCar(scene, colour, isPolice, shape) {
   };
 }
 
+// Thiyena car ekakata aluth hadayak danawa (garage eke thorana car eka, boss ge car eka)
+function dressCar(car, paint, shape, look) {
+  const old = car.model;
+  const scene = old.group.parent;
+  for (const mesh of [...old.body.children, ...(old.flames?.children || [])]) mesh.geometry?.dispose();
+  const own = new Set(old.body.children.map((mesh) => mesh.material).filter((material) => material?.map));
+  for (const material of own) { material.map.dispose(); material.dispose(); }
+  scene.remove(old.group);
+  car.model = makeCarModel(paint, false, shape, look);
+  scene.add(car.model.group);
+}
+
 function placeCar(car, x, z, heading) {
   Object.assign(car, { x, z, heading, vx: 0, vz: 0, steer: 0, speed: 0, slip: 0, lastSpeed: 0, grip: car.gripPower });
 }
@@ -110,12 +122,6 @@ function hitWalls(car) {
   for (const offset of car.offsets || CIRCLE_OFFSETS) {
     let x = car.x + Math.sin(car.heading) * offset;
     let z = car.z + Math.cos(car.heading) * offset;
-    const edge = CITY_EDGE - radius;
-    if (x > edge) bounce(-1, 0, x - edge, offset);
-    if (x < -edge) bounce(1, 0, -edge - x, offset);
-    if (z > edge) bounce(0, -1, z - edge, offset);
-    if (z < -edge) bounce(0, 1, -edge - z, offset);
-
     for (const s of solidsNear(x, z)) {
       x = car.x + Math.sin(car.heading) * offset;
       z = car.z + Math.cos(car.heading) * offset;

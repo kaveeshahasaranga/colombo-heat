@@ -7,7 +7,8 @@ const ui = Object.fromEntries(
     "touch", "menu", "title", "message", "playButton", "help",
     "raceBox", "racePlace", "raceInfo", "raceTime", "count", "prompt", "raceButton", "garageButton",
     "garage", "money", "prevCar", "nextCar", "carName", "carNote", "carStats", "buyButton", "upgrades", "paints",
-    "garagePlay", "garageBack", "races", "raceList", "racesBack"].map((id) => [id, document.getElementById(id)]),
+    "garagePlay", "garageBack", "races", "raceList", "racesBack", "raceGap", "worldMap",
+    "blacklistButton", "blacklist", "bossRow", "bossName", "bossQuote", "bossPrize", "bossNeeds", "bossButton", "blacklistBack"].map((id) => [id, document.getElementById(id)]),
 );
 const mapCtx = ui.map.getContext("2d");
 let alertTimer = 0;
@@ -54,6 +55,17 @@ function updateHud(car, nitro, bounty, dt) {
   }
 }
 
+// Map eke para: digu iri tikak witharai (island wala para + bridges)
+const MAP_LINES = [
+  ...ISLANDS.flatMap(({ i: [i0, i1], j: [j0, j1] }) => [
+    ...range(i0, i1, i1 - i0).map((i) => [roadAt(i), roadAt(j0), roadAt(i), roadAt(j1)]),
+    ...range(j0, j1, j1 - j0).map((j) => [roadAt(i0), roadAt(j), roadAt(i1), roadAt(j)]),
+  ]),
+  ...BRIDGES.map(({ rect, alongX }) => (alongX
+    ? [rect.x0, (rect.z0 + rect.z1) / 2, rect.x1, (rect.z0 + rect.z1) / 2]
+    : [(rect.x0 + rect.x1) / 2, rect.z0, (rect.x0 + rect.x1) / 2, rect.z1])),
+];
+
 // Map eka: car eka yana paththa hamawelema uda
 function drawMap(car, time) {
   const size = ui.map.width;
@@ -64,7 +76,7 @@ function drawMap(car, time) {
   g.save();
   g.beginPath();
   g.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
-  g.fillStyle = "rgba(13,17,23,0.78)";
+  g.fillStyle = "rgba(18,58,82,0.85)";          // Muhuda
   g.fill();
   g.clip();
 
@@ -76,16 +88,22 @@ function drawMap(car, time) {
     const dz = z - car.z;
     return [size / 2 - (dx * cos - dz * sin) * scale, size * 0.58 - (dx * sin + dz * cos) * scale];
   };
+  g.fillStyle = "#12171f";                      // Goda bima
+  for (const { rect } of ISLANDS) {
+    if (farFrom(rect, car.x, car.z) > 260) continue;
+    const { x0, x1, z0, z1 } = rect;
+    g.beginPath();
+    [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(([x, z], k) => g[k ? "lineTo" : "moveTo"](...point(x, z)));
+    g.fill();
+  }
   g.strokeStyle = "#8d96a5";
   g.lineWidth = ROAD_WIDTH * 0.7 * scale;
   g.lineCap = "square";
   g.beginPath();
-  for (let i = 0; i <= BLOCKS; i++) {
-    const r = roadAt(i);
-    for (const [x0, z0, x1, z1] of [[r, -CITY_HALF, r, CITY_HALF], [-CITY_HALF, r, CITY_HALF, r]]) {
-      g.moveTo(...point(x0, z0));
-      g.lineTo(...point(x1, z1));
-    }
+  for (const [x0, z0, x1, z1] of MAP_LINES) {
+    if (farFrom({ x0, x1, z0, z1 }, car.x, car.z) > 260) continue;
+    g.moveTo(...point(x0, z0));
+    g.lineTo(...point(x1, z1));
   }
   g.stroke();
 
@@ -118,6 +136,71 @@ function drawMap(car, time) {
   g.moveTo(size / 2, size * 0.58 - 17);
   g.lineTo(size / 2 + 12, size * 0.58 + 13);
   g.lineTo(size / 2 - 12, size * 0.58 + 13);
+  g.fill();
+  g.restore();
+}
+
+// Pause karaddi pena loku map eka: islands okkoma. Uda = race patan gannakota issaraha paththa (+Z)
+function drawWorldMap(car) {
+  const canvas = ui.worldMap;
+  const g = canvas.getContext("2d");
+  const { width, height } = canvas;
+  const [x0, x1] = [Math.min(...ISLANDS.map(({ rect }) => rect.x0)), Math.max(...ISLANDS.map(({ rect }) => rect.x1))];
+  const [z0, z1] = [Math.min(...ISLANDS.map(({ rect }) => rect.z0)), Math.max(...ISLANDS.map(({ rect }) => rect.z1))];
+  const scale = Math.min((width - 60) / (x1 - x0), (height - 110) / (z1 - z0));
+  const point = (x, z) => [width / 2 - (x - (x0 + x1) / 2) * scale, height / 2 + 16 - (z - (z0 + z1) / 2) * scale];
+  const lines = (list, colour, thick) => {
+    g.strokeStyle = colour;
+    g.lineWidth = thick;
+    g.beginPath();
+    for (const [ax, az, bx, bz] of list) { g.moveTo(...point(ax, az)); g.lineTo(...point(bx, bz)); }
+    g.stroke();
+  };
+  const dot = (x, z, radius, colour) => {
+    g.fillStyle = colour;
+    g.beginPath();
+    g.arc(...point(x, z), radius, 0, Math.PI * 2);
+    g.fill();
+  };
+  g.fillStyle = "rgb(18,58,82)";
+  g.fillRect(0, 0, width, height);
+  g.lineCap = "square";
+  for (const { rect, shore } of ISLANDS) {
+    const [right, bottom] = point(rect.x0 - 26, rect.z0 - 26);
+    const [left, top] = point(rect.x1 + 26, rect.z1 + 26);
+    g.fillStyle = shore;
+    g.fillRect(left, top, right - left, bottom - top);
+    g.fillStyle = "#12171f";
+    const edge = 26 * scale;
+    g.fillRect(left + edge, top + edge, right - left - edge * 2, bottom - top - edge * 2);
+  }
+  lines(MAP_LINES, "#8d96a5", 5);
+  if (race.state) {
+    const left = race.def.route.slice(race.next - 1).map((at) => [roadAt(at.i), roadAt(at.j)]);
+    lines(left.slice(1).map((at, k) => [...left[k], ...at]), "#ffb52e", 8);
+  } else {
+    for (const mark of raceMarks.starts) if (mark.def) dot(mark.x, mark.z, mark.def.rank ? 14 : 11, mark.def.rank ? "#ff4a3d" : "#35e29a");
+  }
+  g.font = "700 25px 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif";
+  g.textAlign = "center";
+  g.lineJoin = "round";
+  for (const { name, rect } of ISLANDS) {
+    const [x, y] = point((rect.x0 + rect.x1) / 2, rect.z1 + 26);
+    g.strokeStyle = "rgb(18,58,82)";
+    g.lineWidth = 7;
+    g.strokeText(name, x, y - 9);
+    g.fillStyle = "#fff";
+    g.fillText(name, x, y - 9);
+  }
+  g.save();                                     // Uba: car eka yana paththata harunu irak
+  g.translate(...point(car.x, car.z));
+  g.rotate(-car.heading);
+  g.fillStyle = "#ffb52e";
+  g.strokeStyle = "#12171f";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(0, -21); g.lineTo(14, 15); g.lineTo(-14, 15); g.closePath();
+  g.stroke();
   g.fill();
   g.restore();
 }

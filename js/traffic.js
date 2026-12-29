@@ -10,7 +10,6 @@
 // para dige kelin yana aya herenna), e nisa ewa ekinekata hapenne na.
 // =====================================================
 
-const DIRECTIONS = [{ i: 0, j: 1 }, { i: 1, j: 0 }, { i: 0, j: -1 }, { i: -1, j: 0 }];
 const JUNCTION = 15;                            // Handiye mada idan nawathina ireta dura
 const SEGMENT = SPACING - JUNCTION * 2;         // Handi dekak athara para kotase diga
 const LANE_OFFSETS = [3.4, 7.4];                // Pare mada idan wamata
@@ -35,11 +34,6 @@ function buildTraffic(scene) {
       });
     }
   }
-}
-
-function neighbourAt({ i, j }, dir) {
-  const next = { i: i + DIRECTIONS[dir].i, j: j + DIRECTIONS[dir].j };
-  return next.i >= 0 && next.i <= BLOCKS && next.j >= 0 && next.j <= BLOCKS ? next : null;
 }
 
 function chooseTurn(v) {
@@ -86,7 +80,6 @@ function placeOnPath(v, dt) {
 }
 
 // ---------- Handiya use karanna awasara ganna ----------
-const junctionKey = ({ i, j }) => i * 100 + j;
 
 function askJunction(v) {
   const key = junctionKey(v.to);
@@ -113,8 +106,10 @@ function leaveJunction(v) {
 function spawnVehicle(v, target, minDistance, hideFromPlayer) {
   leaveJunction(v);
   v.active = false;
+  const near = nearestJunction(target.x, target.z);
+  const about = () => Math.floor(Math.random() * 7) - 3;
   for (let attempt = 0; attempt < 14; attempt++) {
-    const from = { i: Math.floor(Math.random() * (BLOCKS + 1)), j: Math.floor(Math.random() * (BLOCKS + 1)) };
+    const from = { i: near.i + about(), j: near.j + about() };
     const dir = Math.floor(Math.random() * 4);
     const to = neighbourAt(from, dir);
     if (!to) continue;

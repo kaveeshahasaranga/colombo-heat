@@ -8,6 +8,10 @@ const GARAGE_CARS = [
   { id: "nariya", name: "Nariya R", shape: "hatch", price: 12000, paint: "#1e6fe0", note: "Wangu walata hodama", bonus: { top: 2, accel: 2.5, grip: 3, turn: 0.3, nitro: 1 } },
   { id: "kotiya", name: "Kotiya V8", shape: "muscle", price: 28000, paint: "#c4161c", note: "Loku engine eka, digu paarata", bonus: { top: 6, accel: 5, grip: 0.5, turn: 0.05, nitro: 4 } },
   { id: "rajaliya", name: "Rajaliya X", shape: "super", price: 60000, paint: "#e8eaee", note: "Colombo wala wegawathma eka", bonus: { top: 10, accel: 8, grip: 3, turn: 0.25, nitro: 7 } },
+  // Bosses ge cars: ganna ba, boss parada karama hambenawa
+  ...BOSSES.map(({ id, rank, name, car }) => ({
+    ...car, id, price: null, note: `Blacklist #${rank} ${name} ge car eka`, look: { art: car.art, number: rank, glow: car.glow },
+  })),
 ];
 const UPGRADES = [
   { id: "engine", name: "Engine", note: "Wege + accel" },
@@ -24,8 +28,9 @@ const wallet = loadWallet();
 let shownCar = GARAGE_CARS.findIndex((car) => car.id === wallet.car);
 
 function loadWallet() {
-  const fresh = { money: START_MONEY, car: "sinha", cars: { sinha: newCarState(GARAGE_CARS[0]) }, races: {} };
+  const fresh = { money: START_MONEY, car: "sinha", cars: { sinha: newCarState(GARAGE_CARS[0]) }, races: {}, bosses: {}, wins: 0, bounty: 0 };
   try {
+    fresh.bounty = Math.max(0, Number(localStorage.getItem("colombo-heat-best")) || 0);   // Parana best eka patan ganna denawa
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!saved) return fresh;
     if (Number.isFinite(saved.money)) fresh.money = Math.max(0, saved.money);
@@ -42,6 +47,12 @@ function loadWallet() {
       const old = saved.races?.[id];
       if (old && old.place >= 1 && old.time > 0) fresh.races[id] = { place: Number(old.place), time: Number(old.time) };
     }
+    for (const { id } of BOSSES) {
+      const time = Number(saved.bosses?.[id]?.time);
+      if (time > 0 && fresh.cars[id]) fresh.bosses[id] = { time };
+    }
+    if (Number.isFinite(saved.bounty)) fresh.bounty = Math.max(0, saved.bounty);
+    fresh.wins = Number.isFinite(saved.wins) ? Math.max(0, saved.wins) : Object.values(fresh.races).filter((one) => one.place === 1).length;
   } catch { /* save eka kiyawanna bari nam aluthen patan gannawa */ }
   return fresh;
 }
@@ -84,20 +95,23 @@ function showStats({ car, state }) {
     ["Grip", "gripPower", now.gripPower.toFixed(1)],
     ["Nitro", "nitroTop", `${Math.round(now.nitroTop * 3.6)} km/h`],
   ];
-  ui.carStats.replaceChildren(...rows.flatMap(([name, key, text]) => {
-    const label = document.createElement("dt");
-    label.textContent = name;
-    const value = document.createElement("dd");
-    const bar = document.createElement("span");
-    bar.className = "bar";
-    const fill = document.createElement("i");
-    fill.style.transform = `scaleX(${clamp((now[key] - low[key]) / (best[key] - low[key]), 0.04, 1)})`;
-    bar.append(fill);
-    const number = document.createElement("span");
-    number.textContent = text;
-    value.append(bar, number);
-    return [label, value];
-  }));
+  ui.carStats.replaceChildren(...rows.flatMap(([name, key, text]) => statRow(name, Math.max(0.04, (now[key] - low[key]) / (best[key] - low[key])), text)));
+}
+
+// Nama + bar eka + ankaya (garage saha blacklist dekema)
+function statRow(name, share, text) {
+  const label = document.createElement("dt");
+  label.textContent = name;
+  const value = document.createElement("dd");
+  const bar = document.createElement("span");
+  bar.className = "bar";
+  const fill = document.createElement("i");
+  fill.style.transform = `scaleX(${clamp(share, 0, 1)})`;
+  bar.append(fill);
+  const number = document.createElement("span");
+  number.textContent = text;
+  value.append(bar, number);
+  return [label, value];
 }
 
 function showGarage() {
@@ -110,8 +124,9 @@ function showGarage() {
 
   const short = car.price - wallet.money;
   ui.buyButton.hidden = owned;
-  ui.buyButton.disabled = short > 0;
-  ui.buyButton.textContent = short > 0 ? `${rupees(car.price)} (thawa ${rupees(short)} ona)` : `Ganna: ${rupees(car.price)}`;
+  ui.buyButton.disabled = Boolean(car.look) || short > 0;
+  if (car.look) ui.buyButton.textContent = `Blacklist #${car.look.number} parada karala ganna`;
+  else ui.buyButton.textContent = short > 0 ? `${rupees(car.price)} (thawa ${rupees(short)} ona)` : `Ganna: ${rupees(car.price)}`;
   ui.upgrades.hidden = !owned;
   ui.paints.hidden = !owned;
   ui.garagePlay.hidden = !owned;
@@ -138,7 +153,7 @@ function browseCar(step) {
 
 function buyCar() {
   const { car, owned } = garageChoice();
-  if (owned || wallet.money < car.price) return;
+  if (owned || car.look || wallet.money < car.price) return;
   wallet.money -= car.price;
   wallet.cars[car.id] = newCarState(car);
   wallet.car = car.id;
@@ -221,6 +236,7 @@ function recordRace(def, place, time) {
   const prize = def.prizes[place - 1] || 0;
   const old = wallet.races[def.id];
   if (place <= 3 && (!old || place < old.place || (place === old.place && time < old.time))) wallet.races[def.id] = { place, time };
+  if (place === 1) wallet.wins++;
   earn(prize);
   return prize;
 }

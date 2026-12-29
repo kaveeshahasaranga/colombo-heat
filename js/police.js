@@ -29,40 +29,33 @@ function removeCop(cop) {
 }
 
 // ---------- Para map eka: handi (junctions) ----------
-function nearestJunction(x, z) {
-  const near = (v) => clamp(Math.round((v + CITY_HALF) / SPACING), 0, BLOCKS);
-  return { i: near(x), j: near(z) };
-}
-
 // Inna thana idan yanna puluwan handi
 function junctionChoices(x, z) {
   const at = nearestJunction(x, z);
   const onX = Math.abs(x - roadAt(at.i)) < ROAD_WIDTH / 2 + 2;   // Z dige yana paraka
   const onZ = Math.abs(z - roadAt(at.j)) < ROAD_WIDTH / 2 + 2;   // X dige yana paraka
-  const i = blockIndex(x);
-  const j = blockIndex(z);
+  const i = cellOf(x);
+  const j = cellOf(z);
   if (onX && onZ) return neighbours(at);
-  if (onX) return [{ i: at.i, j }, { i: at.i, j: j + 1 }];
-  if (onZ) return [{ i, j: at.j }, { i: i + 1, j: at.j }];
-  return [{ i, j }, { i: i + 1, j }, { i, j: j + 1 }, { i: i + 1, j: j + 1 }];
-}
-
-function neighbours({ i, j }) {
-  return [{ i: i + 1, j }, { i: i - 1, j }, { i, j: j + 1 }, { i, j: j - 1 }]
-    .filter((n) => n.i >= 0 && n.i <= BLOCKS && n.j >= 0 && n.j <= BLOCKS);
+  let list = [{ i, j }, { i: i + 1, j }, { i, j: j + 1 }, { i: i + 1, j: j + 1 }];
+  if (onX) list = [{ i: at.i, j }, { i: at.i, j: j + 1 }];
+  else if (onZ) list = [{ i, j: at.j }, { i: i + 1, j: at.j }];
+  list = list.filter((n) => junctions.has(junctionKey(n)));
+  return list.length ? list : [at];
 }
 
 // Choices athurin hondama handiya thoranawa (ikmanata yanna puluwan + adu harawum)
 function pickJunction(cop, choices, fromX, fromZ, heading) {
   let best = null;
   let bestCost = Infinity;
+  const goal = nearestJunction(chase.lastX, chase.lastZ);
   for (const n of choices) {
     const x = roadAt(n.i);
     const z = roadAt(n.j);
     const turn = Math.abs(angleDiff(Math.atan2(x - fromX, z - fromZ), heading));
     const far = cop.searching
       ? cop.mood[(n.i * 3 + n.j * 5) % cop.mood.length] * 200
-      : Math.abs(x - chase.lastX) + Math.abs(z - chase.lastZ);
+      : Math.abs(x - chase.lastX) + Math.abs(z - chase.lastZ) + detour(n, goal) * SPACING;   // Muhudak mada nam bridge eka hoyanawa
     const cost = Math.hypot(x - fromX, z - fromZ) + far + turn * 14;
     if (cost < bestCost) { best = n; bestCost = cost; }
   }
@@ -70,18 +63,18 @@ function pickJunction(cop, choices, fromX, fromZ, heading) {
 }
 
 // Player ta penenne nathi, hari durin thiyena handiyakin police car ekak enawa
-function spawnCop(cop, target) {
+function spawnCop(cop, target, hiddenOnly = false) {
   const spots = [];
-  for (let i = 0; i <= BLOCKS; i++) {
-    for (let j = 0; j <= BLOCKS; j++) {
-      const x = roadAt(i);
-      const z = roadAt(j);
-      const distance = Math.hypot(x - target.x, z - target.z);
-      if (distance < 85 || distance > 230) continue;
-      if (police.some((other) => other.active && other !== cop && Math.hypot(other.x - x, other.z - z) < 14)) continue;
-      const visible = canSee(x, z, target.x, target.z);
-      spots.push({ x, z, cost: distance + (visible ? 150 : 0) + Math.random() * 60 });
-    }
+  const near = nearestJunction(target.x, target.z);
+  for (const at of junctionList) {
+    const { x, z } = at;
+    const distance = Math.hypot(x - target.x, z - target.z);
+    if (distance < 85 || distance > 230 || detour(at, near) > 2) continue;
+    if (police.some((other) => other.active && other !== cop && Math.hypot(other.x - x, other.z - z) < 14)) continue;
+    // Bridge ekaka hangenna thanak na: ethakota puluwan tharam durin danawa
+    const visible = canSee(x, z, target.x, target.z);
+    if (visible && (hiddenOnly || distance < 170)) continue;
+    spots.push({ x, z, cost: (visible ? 480 - distance : distance) + Math.random() * 60 });
   }
   if (!spots.length) return false;
   spots.sort((a, b) => a.cost - b.cost);
@@ -89,7 +82,7 @@ function spawnCop(cop, target) {
   const next = pickJunction(Object.assign(cop, { searching: false }), junctionChoices(x, z), x, z, 0);
   placeCar(cop, x, z, Math.atan2(roadAt(next.i) - x, roadAt(next.j) - z));
   Object.assign(cop, {
-    active: true, health: 100, wreckTime: 0, sees: false, look: Math.random() * 0.2,
+    active: true, health: 100, wreckTime: 0, sees: false, direct: false, look: Math.random() * 0.2,
     goal: next, stuck: 0, reverse: 0, farTime: 0, searching: false,
     mood: Array.from({ length: 11 }, Math.random), flank: (Math.random() - 0.5) * 7,
   });
@@ -114,18 +107,19 @@ function thinkCop(cop, target, dt) {
   if (cop.look <= 0) {
     cop.look = 0.15 + Math.random() * 0.1;
     cop.sees = distance < POLICE_SIGHT && canSee(cop.x, cop.z, target.x, target.z);
+    cop.direct = cop.sees && dryLine(cop.x, cop.z, target.x, target.z);   // Pena eka madi, mada muhudath nathi wenna ona
   }
 
   let aimX;
   let aimZ;
   let wanted = cop.topSpeed;
-  if (cop.sees) {
+  if (cop.direct) {
     // Player inna thanata nemei, yanna yana thanata yanawa
     const lead = clamp(distance / 45, 0, 0.9);
     const beside = distance > 14 ? cop.flank : 0;
     aimX = target.x + target.vx * lead + Math.cos(target.heading) * beside;
     aimZ = target.z + target.vz * lead - Math.sin(target.heading) * beside;
-    if (!canSee(cop.x, cop.z, aimX, aimZ)) { aimX = target.x; aimZ = target.z; }
+    if (!canSee(cop.x, cop.z, aimX, aimZ) || !dryLine(cop.x, cop.z, aimX, aimZ)) { aimX = target.x; aimZ = target.z; }
     cop.goal = null;
     cop.searching = false;
     // Player hemin nam pahu karan yanne nathuwa, e wegema langin inna wata karanawa
@@ -258,7 +252,7 @@ function updateChase(target, dt) {
       if (!cop.active || cop.wreckTime > 0) continue;
       const far = !cop.sees && Math.hypot(cop.x - target.x, cop.z - target.z) > 170;
       cop.farTime = far ? cop.farTime + dt : 0;
-      if (cop.farTime > 3) spawnCop(cop, target);
+      if (cop.farTime > 3) spawnCop(cop, target, true);
     }
   } else {
     chase.lostTime += dt;
