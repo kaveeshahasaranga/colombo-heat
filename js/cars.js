@@ -16,19 +16,20 @@ function angleDiff(to, from) {
 }
 
 // ---------- Car object eka ----------
-function makeCar(scene, colour, isPolice) {
-  const model = makeCarModel(colour, isPolice);
+function makeCar(scene, colour, isPolice, shape) {
+  const model = makeCarModel(colour, isPolice, shape);
   scene.add(model.group);
   return {
     model, isPolice,
     x: 0, z: 0, heading: 0, vx: 0, vz: 0,
     steer: 0, grip: GRIP, speed: 0, slip: 0, lastSpeed: 0, spin: 0,
     topSpeed: CAR_TOP_SPEED, accel: CAR_ACCEL,
+    gripPower: GRIP, turnPower: TURN_POWER, nitroTop: NITRO_TOP_SPEED,
   };
 }
 
 function placeCar(car, x, z, heading) {
-  Object.assign(car, { x, z, heading, vx: 0, vz: 0, steer: 0, speed: 0, slip: 0, lastSpeed: 0, grip: GRIP });
+  Object.assign(car, { x, z, heading, vx: 0, vz: 0, steer: 0, speed: 0, slip: 0, lastSpeed: 0, grip: car.gripPower });
 }
 
 // ---------- Physics ----------
@@ -38,7 +39,7 @@ function driveCar(car, input, dt) {
 
   // Harawana eka: nawathila innakota harenne na, wegen yanakota tikak adu
   const pace = Math.abs(car.speed);
-  const turn = car.steer * TURN_POWER * clamp(pace / 9, 0, 1) / (1 + pace / 70);
+  const turn = car.steer * car.turnPower * clamp(pace / 9, 0, 1) / (1 + pace / 70);
   car.heading += turn * Math.sign(car.speed) * (input.drift ? 1.4 : 1) * dt;
 
   // Wege kotas 2kata bedanawa: issarahata (forward) saha pathata (side)
@@ -47,7 +48,7 @@ function driveCar(car, input, dt) {
   let forward = car.vx * sin + car.vz * cos;
   let side = car.vx * cos - car.vz * sin;
 
-  const limit = input.nitro ? NITRO_TOP_SPEED : car.topSpeed;
+  const limit = input.nitro ? car.nitroTop : car.topSpeed;
   if (input.gas > 0) {
     if (forward < -0.5) forward += BRAKE_POWER * dt;
     else if (forward < limit) {
@@ -65,7 +66,7 @@ function driveCar(car, input, dt) {
   if (forward > limit) forward -= (forward - limit) * 0.9 * dt;
 
   // Grip: pathata lissana eka adu karanawa. Drift karaddi grip eka adui.
-  const wantedGrip = input.drift && pace > 8 ? DRIFT_GRIP : GRIP;
+  const wantedGrip = input.drift && pace > 8 ? DRIFT_GRIP : car.gripPower;
   car.grip += (wantedGrip - car.grip) * Math.min(1, dt * (wantedGrip < car.grip ? 14 : 3));
   const keep = Math.exp(-car.grip * dt);
   forward += Math.abs(side) * (1 - keep) * 0.45 * Math.sign(forward);

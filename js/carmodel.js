@@ -21,6 +21,48 @@ const CABIN = [
   [0.05, 0.79, 0.62, 1.29], [0.45, 0.78, 0.61, 1.15], [0.85, 0.76, 0.60, 0.95], [1.02, 0.75, 0.58, 0.84],
 ];
 
+// Garage eke cars wala hada. Issaraha saha passa ekai (light, bumper galapenna),
+// wahala, bonnet eka, spoiler eka wenas.
+const CAR_SHAPES = {
+  gt: { body: BODY, cabin: CABIN, base: 0.78, roof: [-0.95, 0.16], pillar: -0.62, mirror: [0.62, 0.96], wing: [1.24, -2.08], stripes: "double" },
+  hatch: {
+    body: [
+      [-2.28, 0.82, 0.42, 0.86], [-2.16, 0.90, 0.32, 0.97], [-1.75, 0.96, 0.25, 0.99], [-1.35, 0.99, 0.23, 0.99],
+      [-0.7, 0.95, 0.20, 0.96], [0.2, 0.93, 0.20, 0.94], [0.9, 0.94, 0.20, 0.92], [1.35, 0.965, 0.22, 0.86],
+      [1.75, 0.93, 0.23, 0.76], [2.08, 0.84, 0.25, 0.62], [2.28, 0.68, 0.30, 0.50],
+    ],
+    cabin: [
+      [-2.12, 0.78, 0.60, 0.98], [-1.9, 0.80, 0.63, 1.22], [-1.5, 0.81, 0.66, 1.42], [-0.8, 0.82, 0.67, 1.49],
+      [-0.1, 0.81, 0.66, 1.47], [0.4, 0.80, 0.64, 1.30], [0.9, 0.78, 0.62, 1.04], [1.12, 0.76, 0.60, 0.92],
+    ],
+    base: 0.84, roof: [-1.6, 0.05], pillar: -0.5, mirror: [0.72, 1.03], wing: [1.5, -1.92], stripes: "side",
+  },
+  muscle: {
+    body: [
+      [-2.28, 0.84, 0.42, 0.84], [-2.16, 0.93, 0.32, 0.94], [-1.75, 0.98, 0.25, 0.97], [-1.35, 1.0, 0.23, 0.97],
+      [-0.7, 0.95, 0.20, 0.92], [0.2, 0.94, 0.20, 0.92], [0.9, 0.95, 0.20, 0.92], [1.35, 0.98, 0.22, 0.89],
+      [1.75, 0.96, 0.23, 0.82], [2.08, 0.90, 0.25, 0.68], [2.28, 0.78, 0.30, 0.52],
+    ],
+    cabin: [
+      [-2.0, 0.76, 0.58, 0.94], [-1.6, 0.78, 0.60, 1.10], [-1.2, 0.79, 0.62, 1.24], [-0.8, 0.79, 0.63, 1.29],
+      [-0.35, 0.78, 0.62, 1.27], [0.05, 0.77, 0.61, 1.12], [0.4, 0.75, 0.60, 0.96], [0.58, 0.74, 0.58, 0.87],
+    ],
+    base: 0.8, roof: [-1.25, -0.25], pillar: -0.95, mirror: [0.24, 0.98], wing: null, scoop: true, stripes: "double",
+  },
+  super: {
+    body: [
+      [-2.28, 0.86, 0.42, 0.82], [-2.16, 0.95, 0.32, 0.92], [-1.75, 1.0, 0.25, 0.95], [-1.35, 1.02, 0.22, 0.93],
+      [-0.7, 0.94, 0.18, 0.84], [0.2, 0.92, 0.18, 0.78], [0.9, 0.95, 0.18, 0.77], [1.35, 0.99, 0.20, 0.78],
+      [1.75, 0.95, 0.21, 0.68], [2.08, 0.86, 0.23, 0.57], [2.28, 0.70, 0.28, 0.48],
+    ],
+    cabin: [
+      [-2.0, 0.62, 0.40, 0.92], [-1.5, 0.68, 0.46, 1.0], [-0.95, 0.76, 0.54, 1.11], [-0.4, 0.79, 0.59, 1.16],
+      [0.1, 0.79, 0.60, 1.15], [0.55, 0.78, 0.58, 1.02], [1.05, 0.75, 0.56, 0.85], [1.35, 0.72, 0.54, 0.75],
+    ],
+    base: 0.7, roof: [-0.9, 0.15], pillar: -0.75, mirror: [0.8, 0.9], wing: [1.3, -2.08], intakes: true, stripes: "none",
+  },
+};
+
 // Table eke thena dekak athara mrudu agayak (Catmull-Rom)
 function sampleTable(table, z) {
   let i = 0;
@@ -97,7 +139,7 @@ function mirrorHalf(half) {
 
 // ---------- Paint picture eka: iri, dora, POLICE akuru ----------
 // Picture eke diga paththa = car eke diga, usa paththa = car eka wate
-function liveryTexture(colour, isPolice) {
+function liveryTexture(colour, isPolice, stripes) {
   const W = 2048;
   const H = 1024;
   const along = (z) => ((z - CAR_BACK) / CAR_LENGTH) * W;
@@ -114,9 +156,10 @@ function liveryTexture(colour, isPolice) {
       band(-2.28, 2.28, 0.255, 0.263, "#e8b21e");
       band(1.1, 2.28, 0.42, 0.5, "#123a8c");
     } else {
-      band(-2.28, 2.28, 0.452, 0.485, "#16181c");
+      if (stripes === "double") band(-2.28, 2.28, 0.452, 0.485, "#16181c");
+      if (stripes === "side") band(-1.9, 1.9, 0.2, 0.235, "#f2f2ee");
       band(-2.28, 2.28, 0.1, 0.17, "#16181c");
-      band(-1.1, 1.0, 0.176, 0.182, "#16181c");
+      if (stripes !== "none") band(-1.1, 1.0, 0.176, 0.182, "#16181c");
     }
     // Doren, bonnet eke gaps
     g.strokeStyle = "rgba(0,0,0,0.75)";
@@ -224,31 +267,35 @@ function sharedParts() {
   return carParts;
 }
 
-function makeCarModel(colour, isPolice) {
+function makeCarModel(colour, isPolice, shapeName = "gt") {
+  const shape = CAR_SHAPES[shapeName];
+  const cabinAt = (z) => cabinHalf(z, shape.cabin, shape.base);
+  const cabinStart = shape.cabin[0][0];
+  const cabinEnd = shape.cabin.at(-1)[0];
   const { glass, black, chrome, headlight, wheel, shadow } = sharedParts();
   const group = new THREE.Group();
   const body = new THREE.Group();               // Harawaddi elawena kotasa
   group.add(body, shadow.clone());
 
   const finish = { roughness: 0.32, metalness: isPolice ? 0.05 : 0.45, clearcoat: 1, clearcoatRoughness: 0.04 };
-  const skin = new THREE.MeshPhysicalMaterial({ map: liveryTexture(colour, isPolice), ...finish });
+  const skin = new THREE.MeshPhysicalMaterial({ map: liveryTexture(colour, isPolice, shape.stripes), ...finish });
   const paintwork = new THREE.MeshPhysicalMaterial({ color: colour, side: THREE.DoubleSide, ...finish });
   const tailLight = new THREE.MeshStandardMaterial({ color: "#3a0505", emissive: "#ff1212", emissiveIntensity: 1.6 });
   const kit = new Kit();
 
   // Body, weeduru, wahala, weeduru raamu
-  kit.add(skin, loft(bodyProfile, range(-2.28, 2.28, 44), true));
-  kit.add(glass, loft((z) => mirrorHalf(cabinHalf(z)), range(-1.85, 1.02, 28)));
+  kit.add(skin, loft((z) => bodyProfile(z, shape.body), range(-2.28, 2.28, 44), true));
+  kit.add(glass, loft((z) => mirrorHalf(cabinAt(z)), range(cabinStart, cabinEnd, 28)));
   const lift = ([x, y]) => [x * 1.012, y + 0.012];
-  kit.add(paintwork, loft((z) => mirrorHalf(cabinHalf(z).slice(3)).map(lift), range(-0.95, 0.16, 10)));
+  kit.add(paintwork, loft((z) => mirrorHalf(cabinAt(z).slice(3)).map(lift), range(...shape.roof, 10)));
   for (const side of [1, -1]) {
     const rail = (z) => {
-      const points = cabinHalf(z).slice(2, 4).map(lift).map(([x, y]) => [x * side, y]);
+      const points = cabinAt(z).slice(2, 4).map(lift).map(([x, y]) => [x * side, y]);
       return side > 0 ? points : points.reverse();
     };
-    kit.add(paintwork, loft(rail, range(-1.8, 0.98, 26)));
+    kit.add(paintwork, loft(rail, range(cabinStart + 0.05, cabinEnd - 0.04, 26)));
     // Dora dekak athara kanuwa
-    kit.add(black, box(0.03, 0.4, 0.07), side * 0.755, 1.02, -0.62, 0.12);
+    kit.add(black, box(0.03, 0.4, 0.07), side * 0.755, shape.base + 0.24, shape.pillar, 0.12);
 
     // Roda uda gaeti + kalu hila
     for (const z of [1.35, -1.35]) {
@@ -256,8 +303,8 @@ function makeCarModel(colour, isPolice) {
       kit.add(paintwork, new THREE.TorusGeometry(0.455, 0.04, 8, 24, Math.PI).rotateY(Math.PI / 2), side * 0.965, 0.38, z);
     }
     // Paththa kanna, side skirt, issaraha light, exhaust
-    kit.add(paintwork, new THREE.SphereGeometry(0.1, 12, 8).scale(1.15, 0.7, 0.8), side * 0.96, 0.97, 0.62);
-    kit.add(black, box(0.14, 0.03, 0.05), side * 0.86, 0.94, 0.62);
+    kit.add(paintwork, new THREE.SphereGeometry(0.1, 12, 8).scale(1.15, 0.7, 0.8), side * 0.96, shape.mirror[1] + 0.01, shape.mirror[0]);
+    kit.add(black, box(0.14, 0.03, 0.05), side * 0.86, shape.mirror[1] - 0.02, shape.mirror[0]);
     kit.add(black, box(0.09, 0.09, 1.75), side * 0.93, 0.21, 0);
     kit.add(black, box(0.44, 0.13, 0.3), side * 0.5, 0.555, 2.1, 0.28);
     kit.add(headlight, box(0.34, 0.035, 0.05), side * 0.5, 0.58, 2.255, 0.28);
@@ -288,11 +335,24 @@ function makeCarModel(colour, isPolice) {
     for (const x of [-0.4, 0.4]) kit.add(black, box(0.05, 0.32, 0.06), x, 0.42, 2.38);
     model.siren = { red, blue };
   } else {
-    kit.add(black, box(1.66, 0.035, 0.34), 0, 1.24, -2.08, -0.08);   // Spoiler
+    if (shape.wing) {                                                // Spoiler
+      const [wingY, wingZ] = shape.wing;
+      const onRoof = shapeName === "hatch";
+      kit.add(black, box(onRoof ? 1.36 : 1.66, 0.035, onRoof ? 0.42 : 0.34), 0, wingY, wingZ, -0.08);
+      for (const side of [-1, 1]) {
+        if (!onRoof) kit.add(black, box(0.035, wingY - 0.92, 0.18), side * 0.55, (wingY + 0.92) / 2, wingZ + 0.06);
+        kit.add(black, box(0.03, 0.17, 0.38), side * (onRoof ? 0.68 : 0.83), wingY - 0.02, wingZ);
+      }
+    } else {
+      kit.add(black, box(1.5, 0.05, 0.16), 0, 0.97, -2.16, 0.2);
+    }
+    if (shape.scoop) {
+      kit.add(black, box(0.5, 0.13, 0.62), 0, 0.99, 1.0, 0.04);
+      kit.add(chrome, box(0.42, 0.06, 0.02), 0, 1.0, 1.32);
+    }
     for (const side of [-1, 1]) {
-      kit.add(black, box(0.035, 0.32, 0.18), side * 0.55, 1.08, -2.02);
-      kit.add(black, box(0.03, 0.17, 0.38), side * 0.83, 1.22, -2.08);
-      kit.add(black, box(0.2, 0.012, 0.4), side * 0.38, 0.868, 1.12, 0.12);
+      if (shape.body === BODY) kit.add(black, box(0.2, 0.012, 0.4), side * 0.38, 0.868, 1.12, 0.12);
+      if (shape.intakes) kit.add(black, box(0.06, 0.26, 0.5), side * 0.94, 0.62, -0.72);
     }
     model.flames = new THREE.Group();
     for (const [size, colourOf, opacity] of [[1, new THREE.Color(0.5, 1.6, 7), 0.5], [0.55, new THREE.Color(5, 7, 9), 0.9]]) {

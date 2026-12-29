@@ -4,7 +4,10 @@
 
 const ui = Object.fromEntries(
   ["hud", "stars", "bounty", "alert", "chaseBox", "chaseLabel", "chaseBar", "map", "speed", "nitroBar",
-    "touch", "menu", "title", "message", "playButton", "help"].map((id) => [id, document.getElementById(id)]),
+    "touch", "menu", "title", "message", "playButton", "help",
+    "raceBox", "racePlace", "raceInfo", "raceTime", "count", "prompt", "raceButton", "garageButton",
+    "garage", "money", "prevCar", "nextCar", "carName", "carNote", "carStats", "buyButton", "upgrades", "paints",
+    "garagePlay", "garageBack", "races", "raceList", "racesBack"].map((id) => [id, document.getElementById(id)]),
 );
 const mapCtx = ui.map.getContext("2d");
 let alertTimer = 0;
@@ -105,6 +108,7 @@ function drawMap(car, time) {
     g.lineTo(...point(b.x, b.z));
     g.stroke();
   }
+  drawRaceMap(g, size, point, dot);
   const flash = Math.floor(time * 6) % 2 === 0;
   for (const cop of police) {
     if (cop.active && cop.wreckTime <= 0) dot(cop.x, cop.z, 10, flash ? "#ff3b3b" : "#3d8bff");

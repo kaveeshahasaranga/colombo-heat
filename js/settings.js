@@ -31,6 +31,11 @@ const BLOCK_HEAT = 3;          // Me heat level eke idan road blocks danawa
 const BLOCK_SECONDS = 14;      // Ekak iwara wela ilanga eka danna yana kale
 const BLOCK_BONUS = 750;       // Road block ekakin pannama labena bounty eka
 
+// Salli (races saha garage)
+const START_MONEY = 2000;      // Mulinma ube atha thiyena salli
+const CASH_ESCAPE = 0.3;       // Police walin berunama bounty eken salli wena kotasa
+const CASH_BUSTED = 0.1;       // Ahu unama hambena kotasa
+
 // Graphics: "high" nathnam "low" (game eka hemin nam low danna)
 const GRAPHICS = "high";
 

@@ -123,7 +123,7 @@ function placeRoadBlock(target, heat) {
   if (!spot) return false;
   const x = alongZ ? roadAt(line) : spot.middle;
   const z = alongZ ? spot.middle : roadAt(line);
-  if ([...traffic, ...police].some((v) => v.active && Math.hypot(v.x - x, v.z - z) < 13)) return false;
+  if ([...traffic, ...police, ...racers].some((v) => v.active && Math.hypot(v.x - x, v.z - z) < 13)) return false;
 
   Object.assign(roadBlock, {
     active: true, passed: false, age: 0, x, z, dirX: alongZ ? 0 : direction, dirZ: alongZ ? direction : 0,

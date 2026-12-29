@@ -18,7 +18,9 @@ graphics.high = GRAPHICS === "high";
 buildPolice(scene);
 buildTraffic(scene);
 buildRoadBlock(scene);
+buildRaces(scene);
 const player = makeCar(scene, CAR_COLOR, false);
+player.active = true;
 const START = { x: roadAt(CENTRE), z: roadAt(CENTRE - 1) + 20, heading: 0 };
 
 // Langama police car eke rathu/nil eliya
@@ -29,11 +31,26 @@ scene.add(sirenLight);
 const beam = new THREE.SpotLight("#ffe9c4", 260, 60, 0.5, 0.7, 1.5);
 beam.position.set(0, 0.75, 2.1);
 beam.target.position.set(0, -0.5, 16);
-player.model.group.add(beam, beam.target);
+
+// Garage eke thorapu car eka player ta danawa: hadaya, paata, hakiyawan
+function dressPlayer() {
+  const { car, state } = garageChoice();
+  const old = player.model;
+  for (const mesh of [...old.body.children, ...old.flames.children]) mesh.geometry?.dispose();
+  const own = new Set(old.body.children.map((mesh) => mesh.material).filter((material) => material?.map));
+  for (const material of own) { material.map.dispose(); material.dispose(); }
+  scene.remove(old.group);
+  player.model = makeCarModel(state.paint, false, car.shape);
+  player.model.group.add(beam, beam.target);
+  scene.add(player.model.group);
+  Object.assign(player, carStats(car, state));
+}
 
 let mode = "menu";                    // menu, play, pause, over
 let clock = 0;
 let bounty = 0;
+let banked = 0;                       // Danatamath salli karapu bounty eka
+let panel = null;                     // null, "garage", "races"
 let nitro = 1;
 let nitroLocked = false;
 let escapes = 0;
@@ -78,7 +95,11 @@ window.addEventListener("keydown", (event) => {
     graphics.high = !graphics.high;
     if (mode === "play") showAlert(graphics.high ? "Graphics: high" : "Graphics: low", 1);
   }
-  if (event.code === "KeyR" && mode === "play") putBackOnRoad();
+  if (event.code === "KeyR" && mode === "play" && race.state !== "count") putBackOnRoad();
+  if (event.code === "KeyE" && mode === "play") raceFromMarker();
+  if (panel && event.code === "Escape") closePanel();
+  if (panel === "garage" && event.code === "ArrowLeft") browseCar(-1);
+  if (panel === "garage" && event.code === "ArrowRight") browseCar(1);
 });
 window.addEventListener("keyup", (event) => held.delete(KEYS[event.code]));
 window.addEventListener("blur", () => { held.clear(); if (mode === "play") togglePause(); });
@@ -105,7 +126,7 @@ function readInput(dt) {
   if (nitro <= 0) nitroLocked = true;
   if (nitro > 0.15) nitroLocked = false;
   input.nitro = held.has("nitro") && !nitroLocked && input.gas > 0;
-  if (input.nitro) nitro -= NITRO_USE * dt;
+  if (input.nitro) nitro -= (NITRO_USE / player.tank) * dt;
   else if (Math.abs(player.speed) > 12) nitro += (NITRO_REFILL + (Math.abs(player.slip) > 5 ? 0.16 : 0)) * dt;
   nitro = clamp(nitro, 0, 1);
 }
@@ -124,7 +145,9 @@ function putBackOnRoad() {
 function newGame() {
   placeCar(player, START.x, START.z, START.heading);
   camHeading = START.heading;
+  stopRace();
   bounty = 0;
+  banked = 0;
   nitro = 1;
   nitroLocked = false;
   escapes = 0;
@@ -134,10 +157,108 @@ function newGame() {
   police.forEach(removeCop);
   resetRoadBlock();
   resetTraffic(player);
-  Object.assign(chase, { active: false, heat: 1, heatTime: 0, seen: false, lostTime: 0, bustTime: 0, calmTime: 5 });
+  Object.assign(chase, { active: false, heat: 1, heatTime: 0, seen: false, lostTime: 0, bustTime: 0, calmTime: 8 });
   effects.clear();
   clearAlert();
 }
+
+// Bounty eken kotasak salli karanawa. Ekama bounty eka depara ganan ganne na.
+function cashIn(share) {
+  const cash = Math.round(((bounty - banked) * share) / 10) * 10;
+  banked = bounty;
+  if (cash > 0) earn(cash);
+  return cash;
+}
+
+function keepBest() {
+  const final = Math.floor(bounty);
+  if (final <= best) return false;
+  best = final;
+  saveBest();
+  return true;
+}
+
+function startRace(def) {
+  police.forEach(removeCop);
+  resetRoadBlock();
+  setUpRace(def, player);
+  resetTraffic(player);
+  clearStartLine(def);
+  effects.clear();
+  clearAlert();
+  Object.assign(chase, { active: false, seen: false, lostTime: 0, bustTime: 0, calmTime: def.police });
+  camHeading = player.heading;
+  nitro = 1;
+  nitroLocked = false;
+}
+
+function raceFromMarker() {
+  const mark = markerNear(player);
+  if (mark && !chase.active) startRace(mark.def);
+}
+ui.prompt.addEventListener("click", raceFromMarker);
+
+function finishRace() {
+  const { def, place, time } = race;
+  const prize = recordRace(def, place, time);
+  stopRace();
+  updateRaceHud();
+  if (!chase.active) chase.calmTime = CALM_SECONDS;
+  mode = "pause";
+  openMenu(
+    place <= 3 ? `${ordinal(place)}!` : "Paraddai!",
+    `${def.name}\nWelawa: ${formatTime(time)}\n${prize ? `Labuna salli: ${rupees(prize)}` : "Me sare salli na. Ayeth try karapan!"}\nOkkoma salli: ${rupees(wallet.money)}`,
+    "Digatama yamu",
+    // Police passen innakota ayeth race eka patan gaththoth nikan berenawa, e nisa ba
+    chase.active ? null : { text: "Ayeth race", run: () => { startRace(def); play(); } },
+  );
+}
+
+// ---------- Garage saha race list ----------
+function openPanel(name) {
+  if (mode === "pause") {                       // Duwana gaman garage ekata giyoth duwana eka iwarai
+    cashIn(CASH_BUSTED);
+    keepBest();
+  }
+  mode = "menu";
+  newGame();
+  panel = name;
+  ui.menu.hidden = true;
+  ui.hud.hidden = true;
+  ui.garage.hidden = name !== "garage";
+  ui.races.hidden = name !== "races";
+  if (name === "garage") {
+    startAudio();
+    showGarage();
+  } else {
+    buildRaceList((def) => { closePanel(); mode = "menu"; newGame(); startRace(def); mode = "pause"; play(); });
+  }
+  resize();
+}
+
+function closePanel() {
+  panel = null;
+  ui.garage.hidden = true;
+  ui.races.hidden = true;
+  if (!wallet.cars[GARAGE_CARS[shownCar].id]) {  // Ganne nathuwa baluwa witharai nam ube car ekata yanawa
+    shownCar = GARAGE_CARS.findIndex((car) => car.id === wallet.car);
+    dressPlayer();
+  }
+  openStart();
+}
+
+function openStart() {
+  mode = "menu";
+  openMenu("Colombo Heat", "Races dinala, police walin berila salli hoyapan.\nEeta passe garage eken aluth car ekak ganin!", "Patan gamu", RACE_LIST);
+  resize();
+}
+const RACE_LIST = { text: "Races", run: () => openPanel("races") };
+let raceAction = RACE_LIST;
+ui.raceButton.addEventListener("click", () => raceAction.run());
+ui.garageButton.addEventListener("click", () => openPanel("garage"));
+ui.garageBack.addEventListener("click", closePanel);
+ui.racesBack.addEventListener("click", closePanel);
+ui.garagePlay.addEventListener("click", () => { closePanel(); play(); });
 
 function play() {
   if (mode !== "pause") newGame();
@@ -151,21 +272,29 @@ function play() {
   resize();
 }
 
-function openMenu(title, message, button) {
+function openMenu(title, message, button, second) {
   held.clear();
   quietAudio();
   ui.title.textContent = title;
   ui.message.textContent = message;
   ui.playButton.textContent = button;
+  ui.playButton.hidden = false;
+  ui.garageButton.hidden = false;
+  ui.raceButton.hidden = !second;
+  if (second) {
+    raceAction = second;
+    ui.raceButton.textContent = second.text;
+  }
   ui.menu.hidden = false;
   ui.touch.hidden = true;
+  ui.prompt.hidden = true;
   ui.playButton.focus();
 }
 
 function togglePause() {
   if (mode === "play") {
     mode = "pause";
-    openMenu("Pause", `Bounty: ${Math.floor(bounty).toLocaleString("en-US")}`, "Digatama yamu");
+    openMenu("Pause", `Bounty: ${Math.floor(bounty).toLocaleString("en-US")}\nSalli: ${rupees(wallet.money)}\nGarage ekata giyoth me duwana eka iwarai.`, "Digatama yamu");
   } else if (mode === "pause") {
     play();
   }
@@ -174,13 +303,16 @@ function togglePause() {
 function busted() {
   mode = "over";
   const final = Math.floor(bounty);
-  const isBest = final > best;
-  if (isBest) { best = final; saveBest(); }
+  const isBest = keepBest();
+  const cash = cashIn(CASH_BUSTED);
+  const lostRace = race.state !== null;
+  stopRace();
   const number = (n) => n.toLocaleString("en-US");
   openMenu(
     "Busted!",
-    `Bounty: ${number(final)}\nPolice walin berunu gana: ${escapes}\n${isBest ? "Aluth best ekak!" : `Best: ${number(best)}`}`,
+    `${lostRace ? "Race eka nathi una.\n" : ""}Bounty: ${number(final)}\nLabuna salli: ${rupees(cash)}\nPolice walin berunu gana: ${escapes}\n${isBest ? "Aluth best ekak!" : `Best: ${number(best)}`}`,
     "Ayeth yamu",
+    RACE_LIST,
   );
   ui.hud.hidden = true;
   resize();
@@ -277,7 +409,15 @@ function copOut() {
 function step(dt) {
   resetWait -= dt;
   readInput(dt);
+  if (race.state === "count") Object.assign(input, { gas: 0, brake: 0, steer: 0, drift: false, nitro: false });
   driveCar(player, input, dt);
+  const raceEvent = updateRace(player, dt);
+  if (raceEvent === "beep") playBeep(520, 0.22);
+  if (raceEvent === "go") { playBeep(1040, 0.5); showAlert("Yamu!", 1); }
+  if (raceEvent === "checkpoint") playBeep(780, 0.14);
+  if (raceEvent === "hurry") showAlert("Okkoma iwarai! Ikman karapan!", 2);
+  if (raceEvent === "finish") { finishRace(); return; }
+  crash(hitRacers(player));
   crash(hitWalls(player));
   updateTraffic(player, dt);
   crash(hitTraffic(player));
@@ -306,7 +446,9 @@ function step(dt) {
 
   // Wegen yanakota bounty eka wadiyen labenawa
   if (chase.active) bounty += 60 * chase.heat * clamp(Math.abs(player.speed) / 25, 0, 1.6) * dt;
-  const event = updateChase(player, dt);
+  // 3-2-1 wela saha kola eliya athule inna wela police ewanne na
+  const waiting = race.state === "count" || markerNear(player);
+  const event = waiting && !chase.active ? null : updateChase(player, dt);
   const blockEvent = updateRoadBlock(player, dt);
   if (blockEvent === "block") showAlert("Road block ekak issaraha! Ida hoyapan!", 2.6);
   if (blockEvent === "through") {
@@ -319,7 +461,7 @@ function step(dt) {
     const bonus = 1500 * chase.heat;
     bounty += bonus;
     escapes++;
-    showAlert(`Berila giya! +${bonus.toLocaleString("en-US")}`, 3);
+    showAlert(`Berila giya! Salli +${rupees(cashIn(CASH_ESCAPE))}`, 3);
   }
   if (event === "busted") busted();
 }
@@ -333,7 +475,7 @@ const lookSpot = new THREE.Vector3();
 function moveCamera(dt) {
   if (mode === "menu" || mode === "over") {
     const angle = clock * 0.16 + 2.5;
-    const away = camera.aspect < 1 ? 9.5 : 7.2;
+    const away = camera.aspect < 1 ? (panel ? 13 : 9.5) : 7.2;
     camera.position.set(player.x + Math.sin(angle) * away, 1.9, player.z + Math.cos(angle) * away);
     camera.lookAt(player.x, 0.8, player.z);
     return;
@@ -346,7 +488,7 @@ function moveCamera(dt) {
 
   const sin = Math.sin(camHeading);
   const cos = Math.cos(camHeading);
-  const fast = clamp(pace / NITRO_TOP_SPEED, 0, 1);
+  const fast = clamp(pace / player.nitroTop, 0, 1);
   const tall = camera.aspect < 1;               // Phone eka kelin allan innakota
   let back = (tall ? 10.5 : 7.4) + fast * 1.6;
   // Building ekak athulata camera eka yanna denne na
@@ -382,7 +524,8 @@ function resize() {
   // Menu eke akuru wam paththe nisa car eka dakunata (phone eke pahalata) karanawa
   if (mode === "menu" || mode === "over") {
     camera.fov = 45;
-    if (width > 800) camera.setViewOffset(width, height, -width * 0.2, 0, width, height);
+    if (panel && width <= 800) camera.setViewOffset(width, height, 0, height * 0.3, width, height);
+    else if (width > 800) camera.setViewOffset(width, height, -width * 0.2, 0, width, height);
     else camera.setViewOffset(width, height, 0, -height * 0.3, width, height);
   } else {
     camera.clearViewOffset();
@@ -400,6 +543,7 @@ function showWorld(dt) {
   let nearest = null;
   let nearestDistance = Infinity;
   showTraffic();
+  showRace(player, clock, dt);
   for (const cop of [...police, ...roadBlock.cars]) {
     if (!cop.active) continue;
     showCar(cop, cop.input, dt);
@@ -452,6 +596,14 @@ function frame(time) {
       updateAudio(player, input, sirenDistance, clock);
       updateHud(player, nitro, bounty, dt);
       drawMap(player, clock);
+      updateRaceHud();
+      const mark = markerNear(player);
+      ui.prompt.hidden = !mark;
+      if (mark) {
+        ui.prompt.textContent = chase.active
+          ? "Mulin police walin berenna, eeta passe race eka"
+          : `${isTouch ? "Methana obanna" : "E obanna"}: ${mark.def.name} (${rupees(mark.def.prizes[0])})`;
+      }
     }
     // Machine eka hemin nam picture quality eka tikak adu karanawa
     slowFrames = dt > 0.026 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
@@ -470,8 +622,8 @@ function frame(time) {
   graphics.render({ rush: rushNow, time: clock, hidden: [road, sea] });
 }
 
+buildGarage();
+dressPlayer();
 newGame();
-resize();
-ui.message.textContent = "Police passen enawa. Heat eka wadi wenakota bounty ekath wadi.\nAhu wenne nathuwa kochchara dura yanna puluwanda?";
-ui.playButton.hidden = false;
+openStart();
 requestAnimationFrame(frame);

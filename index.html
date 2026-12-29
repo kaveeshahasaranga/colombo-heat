@@ -17,7 +17,15 @@
       <div id="bounty">0</div>
     </div>
 
+    <div id="raceBox" hidden>
+      <b id="racePlace">4/4</b>
+      <span id="raceInfo"></span>
+      <span id="raceTime"></span>
+    </div>
+
+    <div id="count" hidden></div>
     <div id="alert" aria-live="polite"></div>
+    <button id="prompt" hidden></button>
 
     <div id="chaseBox">
       <div id="chaseLabel"></div>
@@ -50,22 +58,52 @@
   <div id="menu">
     <h1 id="title">Colombo Heat</h1>
     <p id="message">Loading…</p>
-    <button id="playButton" hidden>Patan gamu</button>
+    <div class="buttons">
+      <button id="playButton" class="main" hidden>Patan gamu</button>
+      <button id="raceButton" hidden>Races</button>
+      <button id="garageButton" hidden>Garage</button>
+    </div>
     <dl id="help">
       <dt>W A S D / ← ↑ ↓ →</dt><dd>Elawanna</dd>
       <dt>Space</dt><dd>Drift</dd>
       <dt>Shift</dt><dd>Nitro</dd>
       <dt>R</dt><dd>Hira unoth para uda danna</dd>
+      <dt>E</dt><dd>Kola eliya athule race ekak patan ganna</dd>
       <dt>P</dt><dd>Pause</dd>
       <dt>M</dt><dd>Sound on / off</dd>
       <dt>G</dt><dd>Graphics high / low</dd>
     </dl>
   </div>
 
+  <!-- Garage: cars, upgrades, paata -->
+  <section id="garage" class="screen" aria-label="Garage" hidden>
+    <header><h2>Garage</h2><p id="money"></p></header>
+    <div id="carPicker">
+      <button id="prevCar" aria-label="Kalin car eka">◀</button>
+      <div><strong id="carName"></strong><span id="carNote"></span></div>
+      <button id="nextCar" aria-label="Ilanga car eka">▶</button>
+    </div>
+    <dl id="carStats"></dl>
+    <button id="buyButton" class="main"></button>
+    <div id="upgrades"></div>
+    <div id="paints"></div>
+    <div class="buttons">
+      <button id="garagePlay" class="main">Patan gamu</button>
+      <button id="garageBack">Menu</button>
+    </div>
+  </section>
+
+  <!-- Race list eka -->
+  <section id="races" class="screen" aria-label="Races" hidden>
+    <header><h2>Races</h2></header>
+    <div id="raceList"></div>
+    <div class="buttons"><button id="racesBack">Menu</button></div>
+  </section>
+
   <!-- Three.js (3D library eka) internet eken gannawa, eeta passe ape files piliwelata -->
   <script type="module">
     const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-    const FILES = ["settings", "textures", "sky", "city", "carmodel", "cars", "trafficmodel", "traffic", "roadblock", "police", "audio", "hud", "graphics", "game"];
+    const FILES = ["settings", "textures", "sky", "city", "carmodel", "cars", "trafficmodel", "traffic", "roadblock", "police", "race", "audio", "hud", "garage", "graphics", "game"];
 
     const loadScript = (name) => new Promise((resolve, reject) => {
       const script = document.createElement("script");

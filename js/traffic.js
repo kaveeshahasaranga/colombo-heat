@@ -125,7 +125,7 @@ function spawnVehicle(v, target, minDistance, hideFromPlayer) {
     if (distance < minDistance || distance > 260) continue;
     if (hideFromPlayer && distance < 180 && canSee(x, z, target.x, target.z)) continue;
     if (nearRoadBlock(x, z, 40)) continue;
-    const crowded = [...traffic, ...police].some((other) => other !== v && other.active
+    const crowded = [...traffic, ...police, ...racers].some((other) => other !== v && other.active
       && Math.hypot(other.x - x, other.z - z) < v.half + (other.half || 2.3) + 5);
     if (crowded) continue;
     Object.assign(v, {
@@ -201,7 +201,7 @@ function slideVehicle(v, dt) {
 }
 
 function updateTraffic(target, dt) {
-  const others = [target, ...police, ...roadBlock.cars, ...traffic];
+  const others = [target, ...police, ...racers, ...roadBlock.cars, ...traffic];
   for (const v of traffic) {
     const distance = Math.hypot(v.x - target.x, v.z - target.z);
     if (!v.active) {

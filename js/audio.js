@@ -117,6 +117,22 @@ function playHorn(hz, distance) {
   }
 }
 
+// Podi "beep" ekak (race eke 3, 2, 1 saha garage eka)
+function playBeep(hz, seconds) {
+  if (!sound.ready) return;
+  const { ctx } = sound;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.16, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + seconds);
+  gain.connect(sound.master);
+  const osc = ctx.createOscillator();
+  osc.type = "triangle";
+  osc.frequency.value = hz;
+  osc.connect(gain);
+  osc.start();
+  osc.stop(ctx.currentTime + seconds);
+}
+
 function toggleMute() {
   sound.muted = !sound.muted;
   if (sound.ready) sound.master.gain.setTargetAtTime(sound.muted ? 0 : 0.5, sound.ctx.currentTime, 0.03);
