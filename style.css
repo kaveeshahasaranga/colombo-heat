@@ -1,0 +1,300 @@
+/* Colombo Heat - menu, HUD, buttons wala penuma */
+
+:root {
+  --amber: #ffb52e;
+  --ink: #0d1117;
+  --red: #ff3b3b;
+  --blue: #3d8bff;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+  font-family: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+#heatBox {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  text-align: right;
+}
+
+#stars {
+  font-size: 26px;
+  letter-spacing: 3px;
+  line-height: 1;
+  color: var(--amber);
+}
+
+#bounty {
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#alert {
+  position: absolute;
+  top: 20%;
+  left: 0;
+  right: 0;
+  padding: 0 20px;
+  text-align: center;
+  font-size: clamp(24px, 4vw, 40px);
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+#alert.show {
+  opacity: 1;
+}
+
+#chaseBox {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: min(300px, 40vw);
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.bar {
+  height: 8px;
+  margin-top: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: var(--amber);
+}
+
+#map {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+}
+
+#speedBox {
+  position: absolute;
+  right: 24px;
+  bottom: 22px;
+  width: 190px;
+  text-align: right;
+  font-size: 18px;
+}
+
+#speedBox b {
+  font-size: 68px;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+#nitroBar {
+  background: var(--blue);
+}
+
+/* ---------- Menu ---------- */
+#menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px max(24px, 7vw);
+  overflow: auto;
+  background: linear-gradient(90deg, rgba(13, 17, 23, 0.92), rgba(13, 17, 23, 0.55) 45%, rgba(13, 17, 23, 0) 75%);
+}
+
+h1 {
+  font-size: clamp(48px, 9vw, 104px);
+  line-height: 0.9;
+  font-weight: 800;
+  font-style: italic;
+  color: var(--amber);
+}
+
+#message {
+  max-width: 34ch;
+  font-size: 22px;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
+#playButton {
+  padding: 14px 40px;
+  border: 0;
+  background: var(--amber);
+  color: var(--ink);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#playButton:hover {
+  background: #ffc95f;
+}
+
+button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+#help {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 20px;
+  font-size: 17px;
+}
+
+#help dt {
+  font-weight: 700;
+}
+
+#help dd {
+  color: #c8ced8;
+}
+
+/* ---------- Phone buttons ---------- */
+#touch {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+  pointer-events: none;
+}
+
+#touch div {
+  display: flex;
+  gap: 10px;
+}
+
+#touch button {
+  width: 66px;
+  height: 66px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: rgba(13, 17, 23, 0.5);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#touch button.down {
+  background: rgba(255, 181, 46, 0.7);
+}
+
+body.touch #help {
+  display: none;
+}
+
+body.touch #map {
+  top: 14px;
+  bottom: auto;
+  left: 14px;
+  width: 104px;
+  height: 104px;
+}
+
+body.touch #speedBox {
+  bottom: 96px;
+  right: 16px;
+  width: 130px;
+  font-size: 15px;
+}
+
+body.touch #speedBox b {
+  font-size: 44px;
+}
+
+body.touch #heatBox {
+  right: 14px;
+}
+
+body.touch #stars {
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
+body.touch #bounty {
+  font-size: 22px;
+}
+
+@media (max-width: 560px) {
+  #alert {
+    top: 200px;
+  }
+
+  #chaseBox {
+    top: 132px;
+    width: 60vw;
+  }
+
+  #touch div {
+    gap: 6px;
+  }
+
+  #touch button {
+    width: 58px;
+    height: 58px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #alert {
+    transition: none;
+  }
+}

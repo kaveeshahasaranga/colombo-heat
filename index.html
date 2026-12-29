@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Colombo Heat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 3D world eka andinne me canvas eke -->
+  <canvas id="view"></canvas>
+
+  <!-- HUD: game eka athare uda thiyena wisthara -->
+  <div id="hud" hidden>
+    <div id="heatBox">
+      <div id="stars" role="img" aria-label="Heat 1"></div>
+      <div id="bounty">0</div>
+    </div>
+
+    <div id="alert" aria-live="polite"></div>
+
+    <div id="chaseBox">
+      <div id="chaseLabel"></div>
+      <div class="bar"><i id="chaseBar"></i></div>
+    </div>
+
+    <canvas id="map" width="360" height="360"></canvas>
+
+    <div id="speedBox">
+      <div><b id="speed">0</b> km/h</div>
+      <div class="bar"><i id="nitroBar"></i></div>
+      <span>Nitro</span>
+    </div>
+  </div>
+
+  <!-- Phone eke buttons -->
+  <div id="touch" hidden>
+    <div>
+      <button data-key="left" aria-label="Wamata">◀</button>
+      <button data-key="right" aria-label="Dakunata">▶</button>
+    </div>
+    <div>
+      <button data-key="brake">Brake</button>
+      <button data-key="drift">Drift</button>
+      <button data-key="nitro">Nitro</button>
+    </div>
+  </div>
+
+  <!-- Start / Pause / Busted screen eka -->
+  <div id="menu">
+    <h1 id="title">Colombo Heat</h1>
+    <p id="message">Loading…</p>
+    <button id="playButton" hidden>Patan gamu</button>
+    <dl id="help">
+      <dt>W A S D / ← ↑ ↓ →</dt><dd>Elawanna</dd>
+      <dt>Space</dt><dd>Drift</dd>
+      <dt>Shift</dt><dd>Nitro</dd>
+      <dt>R</dt><dd>Hira unoth para uda danna</dd>
+      <dt>P</dt><dd>Pause</dd>
+      <dt>M</dt><dd>Sound on / off</dd>
+      <dt>G</dt><dd>Graphics high / low</dd>
+    </dl>
+  </div>
+
+  <!-- Three.js (3D library eka) internet eken gannawa, eeta passe ape files piliwelata -->
+  <script type="module">
+    const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+    const FILES = ["settings", "textures", "sky", "city", "carmodel", "cars", "trafficmodel", "traffic", "roadblock", "police", "audio", "hud", "graphics", "game"];
+
+    const loadScript = (name) => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = `js/${name}.js`;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`js/${name}.js load wune na`));
+      document.body.append(script);
+    });
+
+    const message = document.getElementById("message");
+    try {
+      window.THREE = await import(THREE_URL);
+      for (const name of FILES) await loadScript(name);
+    } catch (error) {
+      console.error(error);
+      message.textContent = window.THREE
+        ? "Game eka load wune na. Browser console eke error eka balanna."
+        : "Three.js load wune na. Internet connection eka balala refresh karanna.";
+    }
+  </script>
+</body>
+</html>
