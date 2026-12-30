@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Colombo Heat</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -122,9 +123,13 @@
     const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
     const FILES = ["settings", "textures", "sky", "islands", "city", "carmodel", "cars", "trafficmodel", "traffic", "roadblock", "police", "race", "boss", "audio", "hud", "garage", "graphics", "game"];
 
+    // Browser eka parana files save karagena innawa. Agata wenas ankayak dammama hamawelema aluth ewa gannawa.
+    const fresh = `?t=${Date.now()}`;
+    document.querySelector('link[rel="stylesheet"]').href = `style.css${fresh}`;
+
     const loadScript = (name) => new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = `js/${name}.js`;
+      script.src = `js/${name}.js${fresh}`;
       script.onload = resolve;
       script.onerror = () => reject(new Error(`js/${name}.js load wune na`));
       document.body.append(script);
